@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Holobox AR</title>
+
+<!-- A-Frame -->
+<script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+<!-- 8th Wall engine (self-hosted, world tracking / SLAM) -->
+<script src="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js"
+        async crossorigin="anonymous" data-preload-chunks="slam"></script>
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d12;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; }
+
+  #startScreen { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center;
+    background: radial-gradient(circle at 50% 35%, #1d2433 0%, #0b0d12 70%); }
+  #startScreen h1 { font-size: 28px; font-weight: 700; }
+  #startScreen p { font-size: 15px; opacity: .75; max-width: 320px; line-height: 1.5; }
+  #startBtn { padding: 16px 56px; font-size: 18px; font-weight: 600; border: none; border-radius: 40px;
+    background: linear-gradient(135deg, #00c6ff, #0072ff); color: #fff; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0,114,255,.45); }
+  #startBtn:disabled { opacity: .5; }
+  #loadInfo { font-size: 13px; opacity: .7; min-height: 18px; }
+  #errorMsg { color: #ff8080; font-size: 14px; max-width: 320px; line-height: 1.5; display: none; }
+
+  #ui { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
+  #status { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%);
+    background: rgba(0,0,0,.6); padding: 12px 22px; border-radius: 30px; font-size: 15px; white-space: nowrap;
+    transition: opacity .3s; }
+  #closeBtn { position: absolute; top: 18px; right: 18px; width: 42px; height: 42px; border-radius: 50%;
+    border: none; background: rgba(0,0,0,.55); color: #fff; font-size: 22px; pointer-events: auto; }
+  #scanHint { position: absolute; left: 50%; top: 42%; width: 90px; height: 90px;
+    border: 3px solid rgba(255,255,255,.85); border-radius: 18px; animation: scan 1.6s ease-in-out infinite; }
+  @keyframes scan { 0%,100% { transform: translate(-80%,-50%) rotate(-8deg); }
+                    50% { transform: translate(-20%,-50%) rotate(8deg); } }
+</style>
+</head>
+<body>
+
+<div id="startScreen">
+  <h1>Holobox AR</h1>
+  <p>Tap Start, point your camera at the floor and move your phone slowly. Then tap once to place the model.</p>
+  <button id="startBtn" disabled>Loading…</button>
+  <div id="loadInfo">Loading model 0%</div>
+  <div id="errorMsg"></div>
+</div>
+
+<div id="ui">
+  <div id="scanHint"></div>
+  <div id="status">Starting camera…</div>
+  <button id="closeBtn" aria-label="Exit AR">✕</button>
+</div>
+
+<script>
+/* ---------------- Settings ---------------- */
+const MODEL_URL = 'model.glb';
+const MODEL_HEIGHT = null;        // e.g. 0.5 = 50 cm tall. null = original size from Blender
+const PLAY_ALL_ANIMATIONS = true;
+const MAX_PLACE_DISTANCE = 6;     // metres
+
+const $ = (id) => document.getElementById(id);
+const showError = (m) => { $('errorMsg').style.display = 'block'; $('errorMsg').innerHTML = m; };
+const setStatus = (t) => { $('status').style.opacity = t ? 1 : 0; if (t) $('status').textContent = t; };
+
+/* ---------------- Preload the model with progress ---------------- */
+let modelBlobUrl = null;
+(async function preload() {
+  try {
+    const res = await fetch(MODEL_URL);
+    if (!res.ok) throw new Error(res.status);
+    const total = +res.headers.get('content-length') || 0;
+    const reader = res.body.getReader();
+    const chunks = []; let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); loaded += value.length;
+      $('loadInfo').textContent = total
+        ? `Loading model ${Math.round(loaded / total * 100)}%`
+        : `Loading model ${(loaded / 1048576).toFixed(1)} MB`;
+    }
+    modelBlobUrl = URL.createObjectURL(new Blob(chunks, { type: 'model/gltf-binary' }));
+    $('loadInfo').textContent = 'Model ready';
+    $('startBtn').disabled = false;
+    $('startBtn').textContent = 'Start';
+  } catch (e) {
+    console.error(e);
+    $('loadInfo').textContent = '';
+    showError('Could not load model.glb. Keep it in the same folder as index.html.');
+  }
+})();
+
+/* ---------------- Component: play all GLB animations ---------------- */
+AFRAME.registerComponent('play-anims', {
+  init() {
+    this.mixer = null;
+    this.el.addEventListener('model-loaded', (e) => {
+      const clips = (e.detail.model && e.detail.model.animations) || this.el.components['gltf-model'].model.animations || [];
+      this.clips = clips;
+    });
+  },
+  play_() {
+    const model = this.el.getObject3D('mesh');
+    if (!model || !this.clips || !this.clips.length) return;
+    this.mixer = new THREE.AnimationMixer(model);
+    (PLAY_ALL_ANIMATIONS ? this.clips : [this.clips[0]]).forEach(c => this.mixer.clipAction(c).play());
+  },
+  tick(t, dt) { if (this.mixer) this.mixer.update(dt / 1000); }
+});
+
+/* ---------------- Component: fit model on its base ---------------- */
+AFRAME.registerComponent('fit-model', {
+  init() {
+    this.el.addEventListener('model-loaded', () => {
+      const mesh = this.el.getObject3D('mesh');
+      let box = new THREE.Box3().setFromObject(mesh);
+      const size = box.getSize(new THREE.Vector3());
+      if (MODEL_HEIGHT && size.y > 0) { mesh.scale.multiplyScalar(MODEL_HEIGHT / size.y); box.setFromObject(mesh); }
+      const c = box.getCenter(new THREE.Vector3());
+      mesh.position.set(mesh.position.x - c.x, mesh.position.y - box.min.y, mesh.position.z - c.z);
+      const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.6;
+      const shadow = document.getElementById('shadow');
+      if (shadow) shadow.setAttribute('radius', Math.max(r, 0.05));
+    });
+  }
+});
+
+/* ---------------- Component: floor reticle + FIRST TAP ONLY ---------------- */
+AFRAME.registerComponent('tap-place-once', {
+  init() {
+    this.ready = false;
+    this.placed = false;
+    this.raycaster = new THREE.Raycaster();
+    this.center = new THREE.Vector2(0, 0);
+    this.floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this.hit = new THREE.Vector3();
+    this.reticle = document.getElementById('reticle');
+    this.holder = document.getElementById('holder');
+    this.model = document.getElementById('model');
+
+    this.el.addEventListener('realityready', () => {
+      this.ready = true;
+      setStatus('Scanning floor… move your phone slowly');
+    });
+    this.el.addEventListener('realityerror', (e) => {
+      console.error(e);
+      setStatus('');
+      alert('Camera could not start. Please allow camera access and open this link in Chrome (Android) or Safari (iPhone).');
+    });
+
+    this.onTap = this.onTap.bind(this);
+    window.addEventListener('touchstart', this.onTap, { passive: true });
+    window.addEventListener('mousedown', this.onTap);
+  },
+
+  tick() {
+    if (!this.ready || this.placed) return;
+    const cam = this.el.camera;
+    if (!cam) return;
+    this.raycaster.setFromCamera(this.center, cam);
+    const ok = this.raycaster.ray.intersectPlane(this.floor, this.hit);
+    const camPos = new THREE.Vector3(); cam.getWorldPosition(camPos);
+    if (ok && this.hit.distanceTo(camPos) < MAX_PLACE_DISTANCE) {
+      this.reticle.object3D.position.copy(this.hit);
+      this.reticle.object3D.visible = true;
+      $('scanHint').style.display = 'none';
+      setStatus('Floor found — tap to place');
+    } else {
+      this.reticle.object3D.visible = false;
+      $('scanHint').style.display = 'block';
+      setStatus('Scanning floor… move your phone slowly');
+    }
+  },
+
+  onTap(e) {
+    if (this.placed) return;                                  // later taps ignored
+    if (e.target && e.target.id === 'closeBtn') return;
+    if (!this.ready || !this.reticle.object3D.visible) return; // floor not found yet
+
+    this.placed = true;
+    window.removeEventListener('touchstart', this.onTap);
+    window.removeEventListener('mousedown', this.onTap);
+
+    const p = this.reticle.object3D.position;
+    const camPos = new THREE.Vector3(); this.el.camera.getWorldPosition(camPos);
+    this.holder.object3D.position.copy(p);
+    this.holder.object3D.rotation.set(0, Math.atan2(camPos.x - p.x, camPos.z - p.z), 0);
+    this.holder.object3D.scale.set(0.001, 0.001, 0.001);
+    this.holder.object3D.visible = true;
+    this.holder.setAttribute('animation', {
+      property: 'scale', from: '0.001 0.001 0.001', to: '1 1 1', dur: 500, easing: 'easeOutBack'
+    });
+    this.model.components['play-anims'].play_();
+
+    this.reticle.object3D.visible = false;
+    $('scanHint').style.display = 'none';
+    setStatus('');
+  }
+});
+
+/* ---------------- Start button: build the AR scene ---------------- */
+function whenXR8() {
+  return new Promise((res) => window.XR8 ? res() : window.addEventListener('xrloaded', res, { once: true }));
+}
+
+$('startBtn').addEventListener('click', async () => {
+  $('startBtn').disabled = true;
+  $('startBtn').textContent = 'Starting…';
+  await whenXR8();
+
+  document.body.insertAdjacentHTML('beforeend', `
+    <a-scene
+      xrweb="allowedDevices: mobile-and-headsets"
+      tap-place-once
+      renderer="colorManagement: true; antialias: true"
+      vr-mode-ui="enabled: false"
+      device-orientation-permission-ui="enabled: false"
+      loading-screen="enabled: false">
+
+      <a-camera position="0 1.6 0" wasd-controls="enabled: false" look-controls="enabled: false"></a-camera>
+
+      <a-entity light="type: hemisphere; color: #ffffff; groundColor: #444444; intensity: 1.2"></a-entity>
+      <a-entity light="type: directional; intensity: 1.4" position="1 3 2"></a-entity>
+
+      <a-ring id="reticle" rotation="-90 0 0" radius-inner="0.08" radius-outer="0.11"
+              material="color: #00c6ff; shader: flat" visible="false"></a-ring>
+
+      <a-entity id="holder" visible="false">
+        <a-entity id="model" gltf-model="${modelBlobUrl}" fit-model play-anims></a-entity>
+        <a-circle id="shadow" rotation="-90 0 0" position="0 0.002 0" radius="0.3"
+                  material="color: #000; opacity: 0.25; transparent: true; shader: flat"></a-circle>
+      </a-entity>
+    </a-scene>`);
+
+  $('startScreen').style.display = 'none';
+  $('ui').style.display = 'block';
+});
+
+$('closeBtn').addEventListener('click', () => location.reload());
+</script>
+</body>
+</html>
