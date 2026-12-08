@@ -44,9 +44,8 @@
 
   /* ---------- Holobox logo, top middle (start screen + AR) ---------- */
   #logo { position: fixed; z-index: 140; left: 50%; top: calc(18px + env(safe-area-inset-top)); transform: translateX(-50%);
-    height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 22px; background: rgba(255,255,255,.92);
-    box-shadow: 0 4px 14px rgba(0,0,0,.12); pointer-events: none; }
-  #logo img { height: 22px; width: auto; display: block; }
+    height: 46px; display: flex; align-items: center; pointer-events: none; }
+  #logo img { height: 24px; width: auto; display: block; filter: drop-shadow(0 1px 3px rgba(255,255,255,.6)); }
 
   /* ---------- AR UI ---------- */
   #ui { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
@@ -430,6 +429,31 @@ AFRAME.registerComponent('holobox-ar', {
     }
   }
 });
+
+/* ================= Double tap: fullscreen on / off ================= */
+function isFullscreen() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function toggleFullscreen() {
+  const el = document.documentElement;
+  try {
+    if (!isFullscreen()) {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) { const r = req.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); }
+    } else {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex) { const r = ex.call(document); if (r && r.catch) r.catch(() => {}); }
+    }
+  } catch (e) { console.warn(e); }
+}
+let lastTap = { t: 0, x: 0, y: 0 };
+window.addEventListener('touchend', (e) => {
+  if (e.target.closest && e.target.closest('.ui-hit, button')) return;
+  if (e.touches.length) return;                       // not while a finger is still down (pinch)
+  const c = e.changedTouches[0]; const now = performance.now();
+  if (now - lastTap.t < 320 && Math.hypot(c.clientX - lastTap.x, c.clientY - lastTap.y) < 40) {
+    toggleFullscreen(); lastTap.t = 0;
+  } else lastTap = { t: now, x: c.clientX, y: c.clientY };
+}, { passive: true });
+window.addEventListener('dblclick', (e) => { if (!(e.target.closest && e.target.closest('.ui-hit, button'))) toggleFullscreen(); });
 
 /* ================= Start button ================= */
 function whenXR8() {
