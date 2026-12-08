@@ -47,7 +47,6 @@
   #status { position: absolute; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     background: rgba(0,0,0,.6); padding: 11px 20px; border-radius: 30px; font-size: 14px; white-space: nowrap;
     border: 1px solid var(--accent); transition: opacity .3s; }
-  #closeBtn { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; }
   #themeBtn { position: fixed; z-index: 150; top: calc(14px + env(safe-area-inset-top)); left: 14px;
     background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; box-shadow: 0 4px 14px var(--glow); }
   .round { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25);
@@ -58,17 +57,18 @@
 
 
   #controls { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    display: none; gap: 10px; padding: 10px 12px; border-radius: 40px; background: rgba(0,0,0,.6);
+    display: none; gap: 7px; padding: 7px 9px; border-radius: 34px; background: rgba(0,0,0,.55);
     border: 1px solid var(--accent); pointer-events: auto; align-items: center; }
-  #controls .round { width: 48px; height: 48px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; }
+  #controls .round { width: 38px; height: 38px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; }
   #controls .round.alt { background: rgba(255,255,255,.12); }
-  #controls .sep { width: 1px; height: 30px; background: rgba(255,255,255,.25); }
-  #videoBtns { position: absolute; left: 50%; bottom: calc(104px + env(safe-area-inset-bottom)); transform: translateX(-50%);
-    display: none; gap: 10px; pointer-events: auto; }
-  .vbtn { padding: 11px 20px; border-radius: 26px; font-size: 15px; font-weight: 600; white-space: nowrap; color: #fff;
+  #controls .round svg { width: 18px; height: 18px; }
+  #controls .sep { width: 1px; height: 24px; background: rgba(255,255,255,.25); }
+  #videoBtns { position: absolute; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: none; gap: 8px; pointer-events: auto; }
+  .vbtn { padding: 7px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; color: #fff;
     border: 2px solid var(--accent2); background: rgba(0,0,0,.55); }
   .vbtn.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; box-shadow: 0 4px 14px var(--glow); }
-  #gestureHint { position: absolute; left: 50%; bottom: calc(170px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  #gestureHint { position: absolute; left: 50%; bottom: calc(126px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     font-size: 13px; background: rgba(0,0,0,.55); padding: 8px 14px; border-radius: 20px; white-space: nowrap;
     opacity: 0; transition: opacity .4s; }
 </style>
@@ -97,9 +97,6 @@
 
 
 
-  <button id="closeBtn" class="round ui-hit" aria-label="Exit AR">
-    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
-  </button>
 
   <div id="gestureHint">Drag to rotate · pinch to resize</div>
 
@@ -288,8 +285,6 @@ AFRAME.registerComponent('fit-model', {
       mesh.position.set(mesh.position.x - c.x, mesh.position.y - box.min.y, mesh.position.z - c.z);
       const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.65;
       $('shadowEl').setAttribute('radius', Math.max(r, 0.05));
-      $('glowRing').setAttribute('radius-inner', r * 1.02);
-      $('glowRing').setAttribute('radius-outer', r * 1.1);
     });
   }
 });
@@ -470,9 +465,6 @@ $('startBtn').addEventListener('click', async () => {
         <a-entity id="model" gltf-model="${modelBlobUrl}" fit-model play-anims></a-entity>
         <a-circle id="shadowEl" rotation="-90 0 0" position="0 0.002 0" radius="0.3"
                   material="color: #000; opacity: 0.28; transparent: true; shader: flat"></a-circle>
-        <a-ring id="glowRing" rotation="-90 0 0" position="0 0.004 0" radius-inner="0.31" radius-outer="0.34"
-                material="color: #00c6ff; shader: flat; opacity: 0.85; transparent: true"
-                animation="property: material.opacity; from: 0.35; to: 0.9; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"></a-ring>
       </a-entity>
     </a-scene>`);
 
@@ -480,7 +472,6 @@ $('startBtn').addEventListener('click', async () => {
   $('ui').style.display = 'block';
 });
 
-$('closeBtn').addEventListener('click', (e) => { e.stopPropagation(); location.reload(); });
 </script>
 </body>
 </html>
