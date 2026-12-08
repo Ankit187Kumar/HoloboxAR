@@ -36,10 +36,11 @@
   #errorMsg { color: #d22; font-size: 14px; max-width: 320px; line-height: 1.5; display: none; }
 
   /* ---------- Theme picker (start screen + AR) ---------- */
-  .themes { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .theme { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
-    cursor: pointer; pointer-events: auto; transition: transform .15s; }
-  .theme.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+  .themes { display: flex; flex-direction: column; gap: 10px; }
+  .theme { display: flex; align-items: center; gap: 10px; cursor: pointer; pointer-events: auto; font-size: 14px; color: #fff; padding-right: 6px; }
+  .theme i { width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); transition: transform .15s; }
+  .theme.active i { border-color: var(--accent); transform: scale(1.12); box-shadow: 0 0 0 3px rgba(0,198,255,.35); }
+  .theme.active { font-weight: 600; }
 
   /* ---------- AR UI ---------- */
   #ui { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
@@ -54,7 +55,6 @@
   .round svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   #themePanel { position: fixed; z-index: 150; top: calc(70px + env(safe-area-inset-top)); left: 14px; padding: 12px;
     background: rgba(20,20,24,.85); border-radius: 18px; display: none; pointer-events: auto; }
-  #themePanel .themes { flex-direction: column; }
 
 
   #controls { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -63,7 +63,12 @@
   #controls .round { width: 48px; height: 48px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; }
   #controls .round.alt { background: rgba(255,255,255,.12); }
   #controls .sep { width: 1px; height: 30px; background: rgba(255,255,255,.25); }
-  #gestureHint { position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  #videoBtns { position: absolute; left: 50%; bottom: calc(104px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: none; gap: 10px; pointer-events: auto; }
+  .vbtn { padding: 11px 20px; border-radius: 26px; font-size: 15px; font-weight: 600; white-space: nowrap; color: #fff;
+    border: 2px solid var(--accent2); background: rgba(0,0,0,.55); }
+  .vbtn.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; box-shadow: 0 4px 14px var(--glow); }
+  #gestureHint { position: absolute; left: 50%; bottom: calc(170px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     font-size: 13px; background: rgba(0,0,0,.55); padding: 8px 14px; border-radius: 20px; white-space: nowrap;
     opacity: 0; transition: opacity .4s; }
 </style>
@@ -71,10 +76,10 @@
 <body>
 
 <!-- Video shown on the Holobox screen -->
-<video id="screenVid" src="screen.mp4" loop playsinline webkit-playsinline preload="auto"
+<video id="screenVid" src="nbs.mp4" loop playsinline webkit-playsinline preload="auto"
        crossorigin="anonymous" style="display:none"></video>
 
-<button id="themeBtn" class="round ui-hit" aria-label="Themes">
+<button id="themeBtn" class="round ui-hit" aria-label="Holobox colour">
     <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.7-1.2-.7-2 0-.9.7-1.5 1.6-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>
   </button>
   <div id="themePanel" class="ui-hit"><div class="themes" data-themes></div></div>
@@ -97,6 +102,11 @@
   </button>
 
   <div id="gestureHint">Drag to rotate · pinch to resize</div>
+
+  <div id="videoBtns" class="ui-hit">
+    <button class="vbtn active" data-src="nbs.mp4">NBS</button>
+    <button class="vbtn" data-src="telangana.mp4">Telangana Police</button>
+  </div>
 
   <div id="controls" class="ui-hit">
     <button class="round" id="rotL" aria-label="Rotate left">
@@ -128,14 +138,14 @@ const MIN_DOWN_TILT = 0.3;         // ray must point at least ~17° downward (fl
 /* Holobox screen area in the model's own coordinates (found from the GLB) */
 const SCREEN = { x: 0.033, y: 4.117, z: 0.852, w: 2.58, h: 5.40 };
 const VIDEO_ASPECT = 9 / 16;
+const DEPTH_SCALE = 0.5;           // Holobox depth (front-to-back) as a fraction of the original
 
-const THEMES = [
-  { name: 'Ocean',   accent: '#00c6ff', accent2: '#0072ff', glow: 'rgba(0,114,255,.45)',  bg1: '#1d2433' },
-  { name: 'Sunset',  accent: '#ff9a3c', accent2: '#ff3c7a', glow: 'rgba(255,60,122,.45)', bg1: '#33201d' },
-  { name: 'Emerald', accent: '#3cffb0', accent2: '#00a86b', glow: 'rgba(0,168,107,.45)',  bg1: '#13291f' },
-  { name: 'Royal',   accent: '#b28cff', accent2: '#6a2cff', glow: 'rgba(106,44,255,.45)', bg1: '#221a36' },
-  { name: 'Gold',    accent: '#ffd76a', accent2: '#c9971c', glow: 'rgba(201,151,28,.45)', bg1: '#2e2614' },
+const BODY_COLOURS = [
+  { name: 'White',  color: '#f2f2f2', metalness: 0.1,  roughness: 0.35 },
+  { name: 'Gray',   color: '#5f6268', metalness: 0.35, roughness: 0.4 },
+  { name: 'Golden', color: '#d4af37', metalness: 0.85, roughness: 0.28 },
 ];
+const BODY_MATERIALS = ['steel'];  // material names in the GLB that form the Holobox body
 
 const $ = (id) => document.getElementById(id);
 const showError = (m) => { $('errorMsg').style.display = 'block'; $('errorMsg').innerHTML = m; };
@@ -147,28 +157,36 @@ function updateMuteIcon() {
     : '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>';
 }
 
-/* ================= Themes ================= */
-let theme = THEMES[0];
-try { const s = localStorage.getItem('holoboxTheme'); if (s) theme = THEMES.find(t => t.name === s) || theme; } catch (e) {}
+/* ================= Holobox body colour ================= */
+let bodyColour = BODY_COLOURS[0];
+try { const c = localStorage.getItem('holoboxColour'); if (c) bodyColour = BODY_COLOURS.find(x => x.name === c) || bodyColour; } catch (e) {}
+let bodyMats = [];
 
-function applyTheme(t) {
-  theme = t;
-  const r = document.documentElement.style;
-  r.setProperty('--accent', t.accent); r.setProperty('--accent2', t.accent2);
-  r.setProperty('--glow', t.glow); r.setProperty('--bg1', t.bg1);
-  document.querySelectorAll('.theme').forEach(el => el.classList.toggle('active', el.dataset.name === t.name));
-  document.querySelectorAll('.ret').forEach(el => el.setAttribute('material', 'color', t.accent));
-  const ring = document.getElementById('glowRing'); if (ring) ring.setAttribute('material', 'color', t.accent);
-  try { localStorage.setItem('holoboxTheme', t.name); } catch (e) {}
+function applyBodyColour(c) {
+  bodyColour = c;
+  bodyMats.forEach(m => { m.color.set(c.color); m.metalness = c.metalness; m.roughness = c.roughness; m.needsUpdate = true; });
+  document.querySelectorAll('.theme').forEach(el => el.classList.toggle('active', el.dataset.name === c.name));
+  try { localStorage.setItem('holoboxColour', c.name); } catch (e) {}
 }
 document.querySelectorAll('[data-themes]').forEach(box => {
-  box.innerHTML = THEMES.map(t =>
-    `<div class="theme ui-hit" data-name="${t.name}" title="${t.name}"
-          style="background:linear-gradient(135deg,${t.accent},${t.accent2})"></div>`).join('');
+  box.innerHTML = BODY_COLOURS.map(c =>
+    `<div class="theme ui-hit" data-name="${c.name}"><i style="background:${c.color}"></i>${c.name}</div>`).join('');
 });
 document.querySelectorAll('.theme').forEach(el =>
-  el.addEventListener('click', (e) => { e.stopPropagation(); applyTheme(THEMES.find(t => t.name === el.dataset.name)); $('themePanel').style.display = 'none'; }));
-applyTheme(theme);
+  el.addEventListener('click', (e) => { e.stopPropagation(); applyBodyColour(BODY_COLOURS.find(c => c.name === el.dataset.name)); $('themePanel').style.display = 'none'; }));
+applyBodyColour(bodyColour);
+
+/* ================= NBS / Telangana Police video switch ================= */
+document.querySelectorAll('.vbtn').forEach(btn => btn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (btn.classList.contains('active')) return;
+  document.querySelectorAll('.vbtn').forEach(b => b.classList.toggle('active', b === btn));
+  const muted = video.muted;
+  video.src = btn.dataset.src; video.load();
+  video.muted = muted;
+  video.play().catch(() => { video.muted = true; video.play().catch(() => {}); updateMuteIcon(); });
+}));
+
 $('themeBtn').addEventListener('click', (e) => {
   e.stopPropagation();
   const p = $('themePanel'); p.style.display = p.style.display === 'block' ? 'none' : 'block';
@@ -231,6 +249,21 @@ AFRAME.registerComponent('fit-model', {
       if (glass) glass.traverse(o => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({
         color: 0xffffff, transparent: true, opacity: 0.06, roughness: 0, metalness: 0, depthWrite: false }); });
 
+      // Body materials (for White / Gray / Golden) — clone so the change only affects the body
+      const seen = new Map();
+      mesh.traverse(o => {
+        if (!o.isMesh) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        const out = mats.map(m => {
+          if (!m || !BODY_MATERIALS.includes(m.name)) return m;
+          if (!seen.has(m)) seen.set(m, m.clone());
+          return seen.get(m);
+        });
+        o.material = Array.isArray(o.material) ? out : out[0];
+      });
+      bodyMats = [...seen.values()];
+      applyBodyColour(bodyColour);
+
       // Video screen
       const tex = new THREE.VideoTexture(video);
       if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace; else tex.encoding = THREE.sRGBEncoding;
@@ -243,6 +276,9 @@ AFRAME.registerComponent('fit-model', {
       screen.position.set(SCREEN.x, SCREEN.y, SCREEN.z);
       screen.name = 'videoScreen';
       mesh.add(screen);
+
+      // Make the Holobox shallower (front-to-back)
+      mesh.scale.z *= DEPTH_SCALE;
 
       // Scale to MODEL_HEIGHT and stand it on the floor
       let box = new THREE.Box3().setFromObject(mesh);
@@ -321,6 +357,7 @@ AFRAME.registerComponent('holobox-ar', {
 
     this.reticle.object3D.visible = false;
         $('controls').style.display = 'flex';
+    $('videoBtns').style.display = 'flex';
     setStatus('');
     $('gestureHint').style.opacity = 1;
     setTimeout(() => { $('gestureHint').style.opacity = 0; }, 3500);
@@ -423,9 +460,9 @@ $('startBtn').addEventListener('click', async () => {
 
       <a-entity id="reticle" visible="false">
         <a-ring class="ret" rotation="-90 0 0" radius-inner="0.17" radius-outer="0.2"
-                material="color: ${theme.accent}; shader: flat; side: double"></a-ring>
+                material="color: #00c6ff; shader: flat; side: double"></a-ring>
         <a-circle class="ret" rotation="-90 0 0" position="0 0.001 0" radius="0.17"
-                  material="color: ${theme.accent}; shader: flat; opacity: 0.25; transparent: true; side: double"
+                  material="color: #00c6ff; shader: flat; opacity: 0.25; transparent: true; side: double"
                   animation="property: scale; from: 0.6 0.6 0.6; to: 1 1 1; dir: alternate; loop: true; dur: 900; easing: easeInOutSine"></a-circle>
       </a-entity>
 
@@ -434,7 +471,7 @@ $('startBtn').addEventListener('click', async () => {
         <a-circle id="shadowEl" rotation="-90 0 0" position="0 0.002 0" radius="0.3"
                   material="color: #000; opacity: 0.28; transparent: true; shader: flat"></a-circle>
         <a-ring id="glowRing" rotation="-90 0 0" position="0 0.004 0" radius-inner="0.31" radius-outer="0.34"
-                material="color: ${theme.accent}; shader: flat; opacity: 0.85; transparent: true"
+                material="color: #00c6ff; shader: flat; opacity: 0.85; transparent: true"
                 animation="property: material.opacity; from: 0.35; to: 0.9; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"></a-ring>
       </a-entity>
     </a-scene>`);
