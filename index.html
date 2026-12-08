@@ -24,23 +24,22 @@
   /* ---------- Start screen ---------- */
   #startScreen { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center;
-    background: radial-gradient(circle at 50% 35%, var(--bg1) 0%, #0b0d12 70%); transition: background .4s; }
+    background: #ffffff; color: #111; }
   #startScreen h1 { font-size: 30px; font-weight: 700; letter-spacing: .5px; }
   #startScreen h1 span { color: var(--accent); }
-  #startScreen p { font-size: 15px; opacity: .75; max-width: 320px; line-height: 1.5; }
+  #startScreen p { font-size: 15px; color: #444; max-width: 320px; line-height: 1.5; }
   .btn-main { padding: 16px 56px; font-size: 18px; font-weight: 600; border: none; border-radius: 40px;
     background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; cursor: pointer;
     box-shadow: 0 8px 24px var(--glow); }
   .btn-main:disabled { opacity: .5; }
-  #loadInfo { font-size: 13px; opacity: .7; min-height: 18px; }
-  #errorMsg { color: #ff8080; font-size: 14px; max-width: 320px; line-height: 1.5; display: none; }
+  #loadInfo { font-size: 13px; color: #666; min-height: 18px; }
+  #errorMsg { color: #d22; font-size: 14px; max-width: 320px; line-height: 1.5; display: none; }
 
   /* ---------- Theme picker (start screen + AR) ---------- */
   .themes { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   .theme { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
     cursor: pointer; pointer-events: auto; transition: transform .15s; }
   .theme.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
-  .themeLabel { font-size: 12px; opacity: .6; margin-top: -10px; }
 
   /* ---------- AR UI ---------- */
   #ui { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
@@ -48,12 +47,13 @@
     background: rgba(0,0,0,.6); padding: 11px 20px; border-radius: 30px; font-size: 14px; white-space: nowrap;
     border: 1px solid var(--accent); transition: opacity .3s; }
   #closeBtn { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; }
-  #themeBtn { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; }
+  #themeBtn { position: fixed; z-index: 150; top: calc(14px + env(safe-area-inset-top)); left: 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; box-shadow: 0 4px 14px var(--glow); }
   .round { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25);
     background: rgba(0,0,0,.55); color: #fff; font-size: 20px; pointer-events: auto; display: grid; place-items: center; }
   .round svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  #themePanel { position: absolute; top: calc(70px + env(safe-area-inset-top)); left: 14px; padding: 12px;
-    background: rgba(0,0,0,.65); border-radius: 18px; display: none; pointer-events: auto; }
+  #themePanel { position: fixed; z-index: 150; top: calc(70px + env(safe-area-inset-top)); left: 14px; padding: 12px;
+    background: rgba(20,20,24,.85); border-radius: 18px; display: none; pointer-events: auto; }
   #themePanel .themes { flex-direction: column; }
 
   #scanHint { position: absolute; left: 50%; top: 45%; width: 90px; height: 90px;
@@ -78,11 +78,14 @@
 <video id="screenVid" src="screen.mp4" loop playsinline webkit-playsinline preload="auto"
        crossorigin="anonymous" style="display:none"></video>
 
+<button id="themeBtn" class="round ui-hit" aria-label="Themes">
+    <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.7-1.2-.7-2 0-.9.7-1.5 1.6-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>
+  </button>
+  <div id="themePanel" class="ui-hit"><div class="themes" data-themes></div></div>
+
 <div id="startScreen">
   <h1>Holobox <span>AR</span></h1>
   <p>Tap Start, point your camera at the floor and move your phone slowly. Then tap once to place the Holobox.</p>
-  <div class="themes" data-themes></div>
-  <div class="themeLabel">Choose a theme</div>
   <button id="startBtn" class="btn-main" disabled>Loading…</button>
   <div id="loadInfo">Loading model 0%</div>
   <div id="errorMsg"></div>
@@ -92,10 +95,7 @@
   <div id="scanHint"></div>
   <div id="status">Starting camera…</div>
 
-  <button id="themeBtn" class="round ui-hit" aria-label="Themes">
-    <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.7-1.2-.7-2 0-.9.7-1.5 1.6-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>
-  </button>
-  <div id="themePanel" class="ui-hit"><div class="themes" data-themes></div></div>
+
 
   <button id="closeBtn" class="round ui-hit" aria-label="Exit AR">
     <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
@@ -124,10 +124,11 @@
 <script>
 /* ================= Settings ================= */
 const MODEL_URL = 'model.glb';
-const MODEL_HEIGHT = 0.9;          // metres tall when placed (original file is ~6.8 units tall)
+const MODEL_HEIGHT = 1.2;          // metres tall when placed (original file is ~6.8 units tall)
 const MIN_SCALE = 0.25, MAX_SCALE = 4; // pinch / button limits (relative to MODEL_HEIGHT)
 const PLAY_ALL_ANIMATIONS = true;
-const MAX_PLACE_DISTANCE = 6;
+const MAX_PLACE_DISTANCE = 4;     // metres
+const MIN_DOWN_TILT = 0.3;         // ray must point at least ~17° downward (floor, not walls)
 
 /* Holobox screen area in the model's own coordinates (found from the GLB) */
 const SCREEN = { x: 0.033, y: 4.117, z: 0.852, w: 2.58, h: 5.40 };
@@ -145,6 +146,11 @@ const $ = (id) => document.getElementById(id);
 const showError = (m) => { $('errorMsg').style.display = 'block'; $('errorMsg').innerHTML = m; };
 const setStatus = (t) => { $('status').style.opacity = t ? 1 : 0; if (t) $('status').textContent = t; };
 const video = $('screenVid');
+function updateMuteIcon() {
+  $('muteIcon').innerHTML = video.muted
+    ? '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>'
+    : '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>';
+}
 
 /* ================= Themes ================= */
 let theme = THEMES[0];
@@ -166,7 +172,7 @@ document.querySelectorAll('[data-themes]').forEach(box => {
           style="background:linear-gradient(135deg,${t.accent},${t.accent2})"></div>`).join('');
 });
 document.querySelectorAll('.theme').forEach(el =>
-  el.addEventListener('click', (e) => { e.stopPropagation(); applyTheme(THEMES.find(t => t.name === el.dataset.name)); }));
+  el.addEventListener('click', (e) => { e.stopPropagation(); applyTheme(THEMES.find(t => t.name === el.dataset.name)); $('themePanel').style.display = 'none'; }));
 applyTheme(theme);
 $('themeBtn').addEventListener('click', (e) => {
   e.stopPropagation();
@@ -191,7 +197,7 @@ let modelBlobUrl = null;
         : `Loading model ${(loaded / 1048576).toFixed(1)} MB`;
     }
     modelBlobUrl = URL.createObjectURL(new Blob(chunks, { type: 'model/gltf-binary' }));
-    $('loadInfo').textContent = 'Model ready';
+    $('loadInfo').textContent = '';
     $('startBtn').disabled = false;
     $('startBtn').textContent = 'Start';
   } catch (e) {
@@ -293,10 +299,7 @@ AFRAME.registerComponent('holobox-ar', {
     $('scaleDown').addEventListener('click', (e) => { e.stopPropagation(); this.setScale(this.userScale / 1.2); });
     $('resetBtn').addEventListener('click', (e) => { e.stopPropagation(); this.setScale(1); this.rotY = this.baseRotY; });
     $('muteBtn').addEventListener('click', (e) => {
-      e.stopPropagation(); video.muted = !video.muted; video.play().catch(() => {});
-      $('muteIcon').innerHTML = video.muted
-        ? '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>'
-        : '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>';
+      e.stopPropagation(); video.muted = !video.muted; video.play().catch(() => {}); updateMuteIcon();
     });
   },
 
@@ -316,6 +319,11 @@ AFRAME.registerComponent('holobox-ar', {
     this.popStart = performance.now();
     this.model.components['play-anims'].play_();
 
+    // Start the screen video now (with sound if the phone allows it)
+    video.currentTime = 0; video.muted = false;
+    video.play().catch(() => { video.muted = true; video.play().catch(() => {}); }).finally(updateMuteIcon);
+    setTimeout(updateMuteIcon, 300);
+
     this.reticle.object3D.visible = false;
     $('scanHint').style.display = 'none';
     $('controls').style.display = 'flex';
@@ -327,7 +335,7 @@ AFRAME.registerComponent('holobox-ar', {
   /* ---- touch: first tap places, then 1 finger rotates, 2 fingers pinch-scale + twist ---- */
   onStart(e) {
     if (this.isUI(e)) return;
-    if (!this.placed) { this.tryPlace(e); return; }
+    if (!this.placed) { const p = e.touches[0]; this.tap = { x: p.clientX, y: p.clientY }; return; }
     e.preventDefault();
     const t = e.touches;
     if (t.length === 1) this.touch = { mode: 'rotate', x: t[0].clientX, rot: this.rotY };
@@ -346,7 +354,11 @@ AFRAME.registerComponent('holobox-ar', {
     }
   },
   onEnd(e) {
-    if (!this.placed) return;
+    if (!this.placed) {
+      const c = e.changedTouches && e.changedTouches[0];
+      if (this.tap && c && Math.hypot(c.clientX - this.tap.x, c.clientY - this.tap.y) < 25) this.tryPlace(e);
+      this.tap = null; return;
+    }
     const t = e.touches;
     if (t.length === 1) this.touch = { mode: 'rotate', x: t[0].clientX, rot: this.rotY };
     else if (t.length === 0) this.touch = null;
@@ -372,7 +384,7 @@ AFRAME.registerComponent('holobox-ar', {
     if (!this.ready) return;
     const cam = this.el.camera; if (!cam) return;
     this.raycaster.setFromCamera(this.center, cam);
-    const ok = this.raycaster.ray.intersectPlane(this.floor, this.hit);
+    const ok = this.raycaster.ray.direction.y < -MIN_DOWN_TILT && this.raycaster.ray.intersectPlane(this.floor, this.hit);
     const camPos = new THREE.Vector3(); cam.getWorldPosition(camPos);
     if (ok && this.hit.distanceTo(camPos) < MAX_PLACE_DISTANCE) {
       this.reticle.object3D.position.copy(this.hit);
@@ -396,9 +408,9 @@ $('startBtn').addEventListener('click', async () => {
   $('startBtn').disabled = true;
   $('startBtn').textContent = 'Starting…';
 
-  // Start the screen video inside the tap (needed on iPhone). Falls back to muted.
-  video.muted = false;
-  video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+  // Unlock the video inside this tap (needed on iPhone); it really starts after the model is placed
+  video.muted = true;
+  video.play().then(() => { video.pause(); video.currentTime = 0; }).catch(() => {});
 
   await whenXR8();
 
