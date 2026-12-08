@@ -42,6 +42,12 @@
   .theme.active i { border-color: var(--accent); transform: scale(1.12); box-shadow: 0 0 0 3px rgba(0,198,255,.35); }
   .theme.active { font-weight: 600; }
 
+  /* ---------- Holobox logo, top middle (start screen + AR) ---------- */
+  #logo { position: fixed; z-index: 140; left: 50%; top: calc(18px + env(safe-area-inset-top)); transform: translateX(-50%);
+    height: 40px; display: flex; align-items: center; padding: 0 14px; border-radius: 22px; background: rgba(255,255,255,.92);
+    box-shadow: 0 4px 14px rgba(0,0,0,.12); pointer-events: none; }
+  #logo img { height: 22px; width: auto; display: block; }
+
   /* ---------- AR UI ---------- */
   #ui { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
   #status { position: absolute; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -83,6 +89,8 @@
     <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.7-1.2-.7-2 0-.9.7-1.5 1.6-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>
   </button>
   <div id="themePanel" class="ui-hit"><div class="themes" data-themes></div></div>
+
+<div id="logo"><img src="logo.webp" alt="Holobox 911"></div>
 
 <div id="startScreen">
   <h1>Holobox <span>AR</span></h1>
