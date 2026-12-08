@@ -43,7 +43,7 @@
 
   /* ---------- AR UI ---------- */
   #ui { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
-  #status { position: absolute; left: 50%; top: calc(18px + env(safe-area-inset-top)); transform: translateX(-50%);
+  #status { position: absolute; left: 50%; bottom: calc(40px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     background: rgba(0,0,0,.6); padding: 11px 20px; border-radius: 30px; font-size: 14px; white-space: nowrap;
     border: 1px solid var(--accent); transition: opacity .3s; }
   #closeBtn { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; }
@@ -56,10 +56,6 @@
     background: rgba(20,20,24,.85); border-radius: 18px; display: none; pointer-events: auto; }
   #themePanel .themes { flex-direction: column; }
 
-  #scanHint { position: absolute; left: 50%; top: 45%; width: 90px; height: 90px;
-    border: 3px solid var(--accent); border-radius: 18px; animation: scan 1.6s ease-in-out infinite; }
-  @keyframes scan { 0%,100% { transform: translate(-80%,-50%) rotate(-8deg); }
-                    50% { transform: translate(-20%,-50%) rotate(8deg); } }
 
   #controls { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
     display: none; gap: 10px; padding: 10px 12px; border-radius: 40px; background: rgba(0,0,0,.6);
@@ -92,7 +88,6 @@
 </div>
 
 <div id="ui">
-  <div id="scanHint"></div>
   <div id="status">Starting camera…</div>
 
 
@@ -124,7 +119,7 @@
 <script>
 /* ================= Settings ================= */
 const MODEL_URL = 'model.glb';
-const MODEL_HEIGHT = 1.2;          // metres tall when placed (original file is ~6.8 units tall)
+const MODEL_HEIGHT = 2.0;          // metres tall when placed (original file is ~6.8 units tall)
 const MIN_SCALE = 0.25, MAX_SCALE = 4; // pinch / button limits (relative to MODEL_HEIGHT)
 const PLAY_ALL_ANIMATIONS = true;
 const MAX_PLACE_DISTANCE = 4;     // metres
@@ -162,7 +157,7 @@ function applyTheme(t) {
   r.setProperty('--accent', t.accent); r.setProperty('--accent2', t.accent2);
   r.setProperty('--glow', t.glow); r.setProperty('--bg1', t.bg1);
   document.querySelectorAll('.theme').forEach(el => el.classList.toggle('active', el.dataset.name === t.name));
-  const ret = document.getElementById('reticle'); if (ret) ret.setAttribute('material', 'color', t.accent);
+  document.querySelectorAll('.ret').forEach(el => el.setAttribute('material', 'color', t.accent));
   const ring = document.getElementById('glowRing'); if (ring) ring.setAttribute('material', 'color', t.accent);
   try { localStorage.setItem('holoboxTheme', t.name); } catch (e) {}
 }
@@ -325,8 +320,7 @@ AFRAME.registerComponent('holobox-ar', {
     setTimeout(updateMuteIcon, 300);
 
     this.reticle.object3D.visible = false;
-    $('scanHint').style.display = 'none';
-    $('controls').style.display = 'flex';
+        $('controls').style.display = 'flex';
     setStatus('');
     $('gestureHint').style.opacity = 1;
     setTimeout(() => { $('gestureHint').style.opacity = 0; }, 3500);
@@ -389,12 +383,10 @@ AFRAME.registerComponent('holobox-ar', {
     if (ok && this.hit.distanceTo(camPos) < MAX_PLACE_DISTANCE) {
       this.reticle.object3D.position.copy(this.hit);
       this.reticle.object3D.visible = true;
-      $('scanHint').style.display = 'none';
-      setStatus('Floor found — tap to place');
+            setStatus('Floor found — tap to place');
     } else {
       this.reticle.object3D.visible = false;
-      $('scanHint').style.display = 'block';
-      setStatus('Scanning floor… move your phone slowly');
+            setStatus('Scanning floor… move your phone slowly');
     }
   }
 });
@@ -429,8 +421,13 @@ $('startBtn').addEventListener('click', async () => {
       <a-entity light="type: hemisphere; color: #ffffff; groundColor: #444444; intensity: 1.2"></a-entity>
       <a-entity light="type: directional; intensity: 1.4" position="1 3 2"></a-entity>
 
-      <a-ring id="reticle" rotation="-90 0 0" radius-inner="0.08" radius-outer="0.11"
-              material="color: ${theme.accent}; shader: flat" visible="false"></a-ring>
+      <a-entity id="reticle" visible="false">
+        <a-ring class="ret" rotation="-90 0 0" radius-inner="0.17" radius-outer="0.2"
+                material="color: ${theme.accent}; shader: flat; side: double"></a-ring>
+        <a-circle class="ret" rotation="-90 0 0" position="0 0.001 0" radius="0.17"
+                  material="color: ${theme.accent}; shader: flat; opacity: 0.25; transparent: true; side: double"
+                  animation="property: scale; from: 0.6 0.6 0.6; to: 1 1 1; dir: alternate; loop: true; dur: 900; easing: easeInOutSine"></a-circle>
+      </a-entity>
 
       <a-entity id="holder" visible="false">
         <a-entity id="model" gltf-model="${modelBlobUrl}" fit-model play-anims></a-entity>
