@@ -12,40 +12,78 @@
         async crossorigin="anonymous" data-preload-chunks="slam"></script>
 
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root { --accent: #00c6ff; --accent2: #0072ff; --glow: rgba(0,114,255,.45); --bg1: #1d2433; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d12;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; }
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff;
+    -webkit-user-select: none; user-select: none; touch-action: none; }
 
+  /* Hide every A-Frame VR / AR button */
+  .a-enter-vr, .a-enter-ar, .a-enter-vr-button, .a-enter-ar-button, .a-orientation-modal { display: none !important; }
+
+  /* ---------- Start screen ---------- */
   #startScreen { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 22px; padding: 24px; text-align: center;
-    background: radial-gradient(circle at 50% 35%, #1d2433 0%, #0b0d12 70%); }
-  #startScreen h1 { font-size: 28px; font-weight: 700; }
+    background: radial-gradient(circle at 50% 35%, var(--bg1) 0%, #0b0d12 70%); transition: background .4s; }
+  #startScreen h1 { font-size: 30px; font-weight: 700; letter-spacing: .5px; }
+  #startScreen h1 span { color: var(--accent); }
   #startScreen p { font-size: 15px; opacity: .75; max-width: 320px; line-height: 1.5; }
-  #startBtn { padding: 16px 56px; font-size: 18px; font-weight: 600; border: none; border-radius: 40px;
-    background: linear-gradient(135deg, #00c6ff, #0072ff); color: #fff; cursor: pointer;
-    box-shadow: 0 8px 24px rgba(0,114,255,.45); }
-  #startBtn:disabled { opacity: .5; }
+  .btn-main { padding: 16px 56px; font-size: 18px; font-weight: 600; border: none; border-radius: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; cursor: pointer;
+    box-shadow: 0 8px 24px var(--glow); }
+  .btn-main:disabled { opacity: .5; }
   #loadInfo { font-size: 13px; opacity: .7; min-height: 18px; }
   #errorMsg { color: #ff8080; font-size: 14px; max-width: 320px; line-height: 1.5; display: none; }
 
+  /* ---------- Theme picker (start screen + AR) ---------- */
+  .themes { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .theme { width: 34px; height: 34px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
+    cursor: pointer; pointer-events: auto; transition: transform .15s; }
+  .theme.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
+  .themeLabel { font-size: 12px; opacity: .6; margin-top: -10px; }
+
+  /* ---------- AR UI ---------- */
   #ui { position: fixed; inset: 0; z-index: 50; pointer-events: none; display: none; }
-  #status { position: absolute; left: 50%; bottom: 60px; transform: translateX(-50%);
-    background: rgba(0,0,0,.6); padding: 12px 22px; border-radius: 30px; font-size: 15px; white-space: nowrap;
-    transition: opacity .3s; }
-  #closeBtn { position: absolute; top: 18px; right: 18px; width: 42px; height: 42px; border-radius: 50%;
-    border: none; background: rgba(0,0,0,.55); color: #fff; font-size: 22px; pointer-events: auto; }
-  #scanHint { position: absolute; left: 50%; top: 42%; width: 90px; height: 90px;
-    border: 3px solid rgba(255,255,255,.85); border-radius: 18px; animation: scan 1.6s ease-in-out infinite; }
+  #status { position: absolute; left: 50%; top: calc(18px + env(safe-area-inset-top)); transform: translateX(-50%);
+    background: rgba(0,0,0,.6); padding: 11px 20px; border-radius: 30px; font-size: 14px; white-space: nowrap;
+    border: 1px solid var(--accent); transition: opacity .3s; }
+  #closeBtn { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; }
+  #themeBtn { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; }
+  .round { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25);
+    background: rgba(0,0,0,.55); color: #fff; font-size: 20px; pointer-events: auto; display: grid; place-items: center; }
+  .round svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #themePanel { position: absolute; top: calc(70px + env(safe-area-inset-top)); left: 14px; padding: 12px;
+    background: rgba(0,0,0,.65); border-radius: 18px; display: none; pointer-events: auto; }
+  #themePanel .themes { flex-direction: column; }
+
+  #scanHint { position: absolute; left: 50%; top: 45%; width: 90px; height: 90px;
+    border: 3px solid var(--accent); border-radius: 18px; animation: scan 1.6s ease-in-out infinite; }
   @keyframes scan { 0%,100% { transform: translate(-80%,-50%) rotate(-8deg); }
                     50% { transform: translate(-20%,-50%) rotate(8deg); } }
+
+  #controls { position: absolute; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: none; gap: 10px; padding: 10px 12px; border-radius: 40px; background: rgba(0,0,0,.6);
+    border: 1px solid var(--accent); pointer-events: auto; align-items: center; }
+  #controls .round { width: 48px; height: 48px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; }
+  #controls .round.alt { background: rgba(255,255,255,.12); }
+  #controls .sep { width: 1px; height: 30px; background: rgba(255,255,255,.25); }
+  #gestureHint { position: absolute; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    font-size: 13px; background: rgba(0,0,0,.55); padding: 8px 14px; border-radius: 20px; white-space: nowrap;
+    opacity: 0; transition: opacity .4s; }
 </style>
 </head>
 <body>
 
+<!-- Video shown on the Holobox screen -->
+<video id="screenVid" src="screen.mp4" loop playsinline webkit-playsinline preload="auto"
+       crossorigin="anonymous" style="display:none"></video>
+
 <div id="startScreen">
-  <h1>Holobox AR</h1>
-  <p>Tap Start, point your camera at the floor and move your phone slowly. Then tap once to place the model.</p>
-  <button id="startBtn" disabled>Loading…</button>
+  <h1>Holobox <span>AR</span></h1>
+  <p>Tap Start, point your camera at the floor and move your phone slowly. Then tap once to place the Holobox.</p>
+  <div class="themes" data-themes></div>
+  <div class="themeLabel">Choose a theme</div>
+  <button id="startBtn" class="btn-main" disabled>Loading…</button>
   <div id="loadInfo">Loading model 0%</div>
   <div id="errorMsg"></div>
 </div>
@@ -53,21 +91,89 @@
 <div id="ui">
   <div id="scanHint"></div>
   <div id="status">Starting camera…</div>
-  <button id="closeBtn" aria-label="Exit AR">✕</button>
+
+  <button id="themeBtn" class="round ui-hit" aria-label="Themes">
+    <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.7 1.5-1.5 0-.9-.7-1.2-.7-2 0-.9.7-1.5 1.6-1.5H16a5 5 0 0 0 5-5c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg>
+  </button>
+  <div id="themePanel" class="ui-hit"><div class="themes" data-themes></div></div>
+
+  <button id="closeBtn" class="round ui-hit" aria-label="Exit AR">
+    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+
+  <div id="gestureHint">Drag to rotate · pinch to resize</div>
+
+  <div id="controls" class="ui-hit">
+    <button class="round" id="rotL" aria-label="Rotate left">
+      <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v5h5"/></svg></button>
+    <button class="round" id="rotR" aria-label="Rotate right">
+      <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+    <div class="sep"></div>
+    <button class="round" id="scaleDown" aria-label="Smaller">
+      <svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button class="round" id="scaleUp" aria-label="Bigger">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <div class="sep"></div>
+    <button class="round alt" id="resetBtn" aria-label="Reset">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <button class="round alt" id="muteBtn" aria-label="Sound">
+      <svg viewBox="0 0 24 24" id="muteIcon"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  </div>
 </div>
 
 <script>
-/* ---------------- Settings ---------------- */
+/* ================= Settings ================= */
 const MODEL_URL = 'model.glb';
-const MODEL_HEIGHT = null;        // e.g. 0.5 = 50 cm tall. null = original size from Blender
+const MODEL_HEIGHT = 0.9;          // metres tall when placed (original file is ~6.8 units tall)
+const MIN_SCALE = 0.25, MAX_SCALE = 4; // pinch / button limits (relative to MODEL_HEIGHT)
 const PLAY_ALL_ANIMATIONS = true;
-const MAX_PLACE_DISTANCE = 6;     // metres
+const MAX_PLACE_DISTANCE = 6;
+
+/* Holobox screen area in the model's own coordinates (found from the GLB) */
+const SCREEN = { x: 0.033, y: 4.117, z: 0.852, w: 2.58, h: 5.40 };
+const VIDEO_ASPECT = 9 / 16;
+
+const THEMES = [
+  { name: 'Ocean',   accent: '#00c6ff', accent2: '#0072ff', glow: 'rgba(0,114,255,.45)',  bg1: '#1d2433' },
+  { name: 'Sunset',  accent: '#ff9a3c', accent2: '#ff3c7a', glow: 'rgba(255,60,122,.45)', bg1: '#33201d' },
+  { name: 'Emerald', accent: '#3cffb0', accent2: '#00a86b', glow: 'rgba(0,168,107,.45)',  bg1: '#13291f' },
+  { name: 'Royal',   accent: '#b28cff', accent2: '#6a2cff', glow: 'rgba(106,44,255,.45)', bg1: '#221a36' },
+  { name: 'Gold',    accent: '#ffd76a', accent2: '#c9971c', glow: 'rgba(201,151,28,.45)', bg1: '#2e2614' },
+];
 
 const $ = (id) => document.getElementById(id);
 const showError = (m) => { $('errorMsg').style.display = 'block'; $('errorMsg').innerHTML = m; };
 const setStatus = (t) => { $('status').style.opacity = t ? 1 : 0; if (t) $('status').textContent = t; };
+const video = $('screenVid');
 
-/* ---------------- Preload the model with progress ---------------- */
+/* ================= Themes ================= */
+let theme = THEMES[0];
+try { const s = localStorage.getItem('holoboxTheme'); if (s) theme = THEMES.find(t => t.name === s) || theme; } catch (e) {}
+
+function applyTheme(t) {
+  theme = t;
+  const r = document.documentElement.style;
+  r.setProperty('--accent', t.accent); r.setProperty('--accent2', t.accent2);
+  r.setProperty('--glow', t.glow); r.setProperty('--bg1', t.bg1);
+  document.querySelectorAll('.theme').forEach(el => el.classList.toggle('active', el.dataset.name === t.name));
+  const ret = document.getElementById('reticle'); if (ret) ret.setAttribute('material', 'color', t.accent);
+  const ring = document.getElementById('glowRing'); if (ring) ring.setAttribute('material', 'color', t.accent);
+  try { localStorage.setItem('holoboxTheme', t.name); } catch (e) {}
+}
+document.querySelectorAll('[data-themes]').forEach(box => {
+  box.innerHTML = THEMES.map(t =>
+    `<div class="theme ui-hit" data-name="${t.name}" title="${t.name}"
+          style="background:linear-gradient(135deg,${t.accent},${t.accent2})"></div>`).join('');
+});
+document.querySelectorAll('.theme').forEach(el =>
+  el.addEventListener('click', (e) => { e.stopPropagation(); applyTheme(THEMES.find(t => t.name === el.dataset.name)); }));
+applyTheme(theme);
+$('themeBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const p = $('themePanel'); p.style.display = p.style.display === 'block' ? 'none' : 'block';
+});
+
+/* ================= Preload model with progress ================= */
 let modelBlobUrl = null;
 (async function preload() {
   try {
@@ -95,73 +201,176 @@ let modelBlobUrl = null;
   }
 })();
 
-/* ---------------- Component: play all GLB animations ---------------- */
+/* ================= Play GLB animations ================= */
 AFRAME.registerComponent('play-anims', {
   init() {
-    this.mixer = null;
-    this.el.addEventListener('model-loaded', (e) => {
-      const clips = (e.detail.model && e.detail.model.animations) || this.el.components['gltf-model'].model.animations || [];
-      this.clips = clips;
+    this.mixer = null; this.clips = [];
+    this.el.addEventListener('model-loaded', () => {
+      const m = this.el.components['gltf-model'].model;
+      this.clips = (m && m.animations) || [];
     });
   },
   play_() {
     const model = this.el.getObject3D('mesh');
-    if (!model || !this.clips || !this.clips.length) return;
+    if (!model || !this.clips.length) return;
     this.mixer = new THREE.AnimationMixer(model);
     (PLAY_ALL_ANIMATIONS ? this.clips : [this.clips[0]]).forEach(c => this.mixer.clipAction(c).play());
   },
   tick(t, dt) { if (this.mixer) this.mixer.update(dt / 1000); }
 });
 
-/* ---------------- Component: fit model on its base ---------------- */
+/* ================= Fit model + put the video on the screen ================= */
 AFRAME.registerComponent('fit-model', {
   init() {
     this.el.addEventListener('model-loaded', () => {
       const mesh = this.el.getObject3D('mesh');
+
+      // The empty "display glass" plane would hide the screen: make it real glass
+      const glass = mesh.getObjectByName('display glass');
+      if (glass) glass.traverse(o => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.06, roughness: 0, metalness: 0, depthWrite: false }); });
+
+      // Video screen
+      const tex = new THREE.VideoTexture(video);
+      if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace; else tex.encoding = THREE.sRGBEncoding;
+      tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false;
+      const planeAspect = SCREEN.w / SCREEN.h;               // crop video sides to fill the screen
+      if (planeAspect < VIDEO_ASPECT) { tex.repeat.set(planeAspect / VIDEO_ASPECT, 1); tex.offset.set((1 - tex.repeat.x) / 2, 0); }
+      else { tex.repeat.set(1, VIDEO_ASPECT / planeAspect); tex.offset.set(0, (1 - tex.repeat.y) / 2); }
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN.w, SCREEN.h),
+        new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+      screen.position.set(SCREEN.x, SCREEN.y, SCREEN.z);
+      screen.name = 'videoScreen';
+      mesh.add(screen);
+
+      // Scale to MODEL_HEIGHT and stand it on the floor
       let box = new THREE.Box3().setFromObject(mesh);
       const size = box.getSize(new THREE.Vector3());
       if (MODEL_HEIGHT && size.y > 0) { mesh.scale.multiplyScalar(MODEL_HEIGHT / size.y); box.setFromObject(mesh); }
       const c = box.getCenter(new THREE.Vector3());
       mesh.position.set(mesh.position.x - c.x, mesh.position.y - box.min.y, mesh.position.z - c.z);
-      const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.6;
-      const shadow = document.getElementById('shadow');
-      if (shadow) shadow.setAttribute('radius', Math.max(r, 0.05));
+      const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) * 0.65;
+      $('shadowEl').setAttribute('radius', Math.max(r, 0.05));
+      $('glowRing').setAttribute('radius-inner', r * 1.02);
+      $('glowRing').setAttribute('radius-outer', r * 1.1);
     });
   }
 });
 
-/* ---------------- Component: floor reticle + FIRST TAP ONLY ---------------- */
-AFRAME.registerComponent('tap-place-once', {
+/* ================= Reticle, first-tap placement, gestures, buttons ================= */
+AFRAME.registerComponent('holobox-ar', {
   init() {
-    this.ready = false;
-    this.placed = false;
+    this.ready = false; this.placed = false;
     this.raycaster = new THREE.Raycaster();
     this.center = new THREE.Vector2(0, 0);
     this.floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this.hit = new THREE.Vector3();
-    this.reticle = document.getElementById('reticle');
-    this.holder = document.getElementById('holder');
-    this.model = document.getElementById('model');
+    this.reticle = $('reticle'); this.holder = $('holder'); this.model = $('model');
+    this.userScale = 1; this.rotY = 0; this.baseRotY = 0; this.rotDir = 0;
+    this.popStart = 0; this.touch = null;
 
-    this.el.addEventListener('realityready', () => {
-      this.ready = true;
-      setStatus('Scanning floor… move your phone slowly');
-    });
+    this.el.addEventListener('realityready', () => { this.ready = true; setStatus('Scanning floor… move your phone slowly'); });
     this.el.addEventListener('realityerror', (e) => {
-      console.error(e);
-      setStatus('');
-      alert('Camera could not start. Please allow camera access and open this link in Chrome (Android) or Safari (iPhone).');
+      console.error(e); setStatus('Camera could not start — allow camera access and reload');
     });
 
-    this.onTap = this.onTap.bind(this);
-    window.addEventListener('touchstart', this.onTap, { passive: true });
-    window.addEventListener('mousedown', this.onTap);
+    this.onStart = this.onStart.bind(this); this.onMove = this.onMove.bind(this); this.onEnd = this.onEnd.bind(this);
+    window.addEventListener('touchstart', this.onStart, { passive: false });
+    window.addEventListener('touchmove', this.onMove, { passive: false });
+    window.addEventListener('touchend', this.onEnd);
+    window.addEventListener('touchcancel', this.onEnd);
+    window.addEventListener('mousedown', (e) => { if (!this.placed) this.tryPlace(e); });
+
+    // Buttons
+    const hold = (id, dir) => {
+      const b = $(id);
+      const on = (e) => { e.preventDefault(); e.stopPropagation(); this.rotDir = dir; };
+      const off = () => { this.rotDir = 0; };
+      b.addEventListener('pointerdown', on); ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, off));
+    };
+    hold('rotL', 1); hold('rotR', -1);
+    $('scaleUp').addEventListener('click', (e) => { e.stopPropagation(); this.setScale(this.userScale * 1.2); });
+    $('scaleDown').addEventListener('click', (e) => { e.stopPropagation(); this.setScale(this.userScale / 1.2); });
+    $('resetBtn').addEventListener('click', (e) => { e.stopPropagation(); this.setScale(1); this.rotY = this.baseRotY; });
+    $('muteBtn').addEventListener('click', (e) => {
+      e.stopPropagation(); video.muted = !video.muted; video.play().catch(() => {});
+      $('muteIcon').innerHTML = video.muted
+        ? '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M16 9l5 6M21 9l-5 6"/>'
+        : '<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>';
+    });
   },
 
-  tick() {
-    if (!this.ready || this.placed) return;
-    const cam = this.el.camera;
-    if (!cam) return;
+  isUI(e) { return e.target && e.target.closest && e.target.closest('.ui-hit'); },
+  setScale(s) { this.userScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, s)); },
+
+  tryPlace(e) {
+    if (this.placed || this.isUI(e)) return;
+    if (!this.ready || !this.reticle.object3D.visible) return;
+    this.placed = true;
+
+    const p = this.reticle.object3D.position;
+    const camPos = new THREE.Vector3(); this.el.camera.getWorldPosition(camPos);
+    this.holder.object3D.position.copy(p);
+    this.baseRotY = this.rotY = Math.atan2(camPos.x - p.x, camPos.z - p.z);
+    this.holder.object3D.visible = true;
+    this.popStart = performance.now();
+    this.model.components['play-anims'].play_();
+
+    this.reticle.object3D.visible = false;
+    $('scanHint').style.display = 'none';
+    $('controls').style.display = 'flex';
+    setStatus('');
+    $('gestureHint').style.opacity = 1;
+    setTimeout(() => { $('gestureHint').style.opacity = 0; }, 3500);
+  },
+
+  /* ---- touch: first tap places, then 1 finger rotates, 2 fingers pinch-scale + twist ---- */
+  onStart(e) {
+    if (this.isUI(e)) return;
+    if (!this.placed) { this.tryPlace(e); return; }
+    e.preventDefault();
+    const t = e.touches;
+    if (t.length === 1) this.touch = { mode: 'rotate', x: t[0].clientX, rot: this.rotY };
+    else if (t.length >= 2) this.touch = { mode: 'pinch', d: this.dist(t), a: this.angle(t), scale: this.userScale, rot: this.rotY };
+  },
+  onMove(e) {
+    if (!this.placed || !this.touch || this.isUI(e)) return;
+    e.preventDefault();
+    const t = e.touches;
+    if (this.touch.mode === 'rotate' && t.length === 1) {
+      this.rotY = this.touch.rot + (t[0].clientX - this.touch.x) * 0.012;
+    } else if (t.length >= 2) {
+      if (this.touch.mode !== 'pinch') this.touch = { mode: 'pinch', d: this.dist(t), a: this.angle(t), scale: this.userScale, rot: this.rotY };
+      this.setScale(this.touch.scale * this.dist(t) / this.touch.d);
+      this.rotY = this.touch.rot - (this.angle(t) - this.touch.a);
+    }
+  },
+  onEnd(e) {
+    if (!this.placed) return;
+    const t = e.touches;
+    if (t.length === 1) this.touch = { mode: 'rotate', x: t[0].clientX, rot: this.rotY };
+    else if (t.length === 0) this.touch = null;
+  },
+  dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1; },
+  angle(t) { return Math.atan2(t[1].clientY - t[0].clientY, t[1].clientX - t[0].clientX); },
+
+  tick(time, dt) {
+    if (this.placed) {
+      if (this.rotDir) this.rotY += this.rotDir * (dt / 1000) * 1.6;
+      let pop = 1;
+      if (this.popStart) {
+        const k = Math.min((performance.now() - this.popStart) / 550, 1);
+        const c1 = 1.70158, c3 = c1 + 1;
+        pop = Math.max(0.001, 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2));
+        if (k >= 1) { this.popStart = 0; pop = 1; }
+      }
+      const o = this.holder.object3D;
+      o.rotation.set(0, this.rotY, 0);
+      o.scale.setScalar(this.userScale * pop);
+      return;
+    }
+    if (!this.ready) return;
+    const cam = this.el.camera; if (!cam) return;
     this.raycaster.setFromCamera(this.center, cam);
     const ok = this.raycaster.ray.intersectPlane(this.floor, this.hit);
     const camPos = new THREE.Vector3(); cam.getWorldPosition(camPos);
@@ -175,35 +384,10 @@ AFRAME.registerComponent('tap-place-once', {
       $('scanHint').style.display = 'block';
       setStatus('Scanning floor… move your phone slowly');
     }
-  },
-
-  onTap(e) {
-    if (this.placed) return;                                  // later taps ignored
-    if (e.target && e.target.id === 'closeBtn') return;
-    if (!this.ready || !this.reticle.object3D.visible) return; // floor not found yet
-
-    this.placed = true;
-    window.removeEventListener('touchstart', this.onTap);
-    window.removeEventListener('mousedown', this.onTap);
-
-    const p = this.reticle.object3D.position;
-    const camPos = new THREE.Vector3(); this.el.camera.getWorldPosition(camPos);
-    this.holder.object3D.position.copy(p);
-    this.holder.object3D.rotation.set(0, Math.atan2(camPos.x - p.x, camPos.z - p.z), 0);
-    this.holder.object3D.scale.set(0.001, 0.001, 0.001);
-    this.holder.object3D.visible = true;
-    this.holder.setAttribute('animation', {
-      property: 'scale', from: '0.001 0.001 0.001', to: '1 1 1', dur: 500, easing: 'easeOutBack'
-    });
-    this.model.components['play-anims'].play_();
-
-    this.reticle.object3D.visible = false;
-    $('scanHint').style.display = 'none';
-    setStatus('');
   }
 });
 
-/* ---------------- Start button: build the AR scene ---------------- */
+/* ================= Start button ================= */
 function whenXR8() {
   return new Promise((res) => window.XR8 ? res() : window.addEventListener('xrloaded', res, { once: true }));
 }
@@ -211,14 +395,20 @@ function whenXR8() {
 $('startBtn').addEventListener('click', async () => {
   $('startBtn').disabled = true;
   $('startBtn').textContent = 'Starting…';
+
+  // Start the screen video inside the tap (needed on iPhone). Falls back to muted.
+  video.muted = false;
+  video.play().catch(() => { video.muted = true; video.play().catch(() => {}); });
+
   await whenXR8();
 
   document.body.insertAdjacentHTML('beforeend', `
     <a-scene
       xrweb="allowedDevices: mobile-and-headsets"
-      tap-place-once
+      holobox-ar
       renderer="colorManagement: true; antialias: true"
       vr-mode-ui="enabled: false"
+      xr-mode-ui="enabled: false"
       device-orientation-permission-ui="enabled: false"
       loading-screen="enabled: false">
 
@@ -228,12 +418,15 @@ $('startBtn').addEventListener('click', async () => {
       <a-entity light="type: directional; intensity: 1.4" position="1 3 2"></a-entity>
 
       <a-ring id="reticle" rotation="-90 0 0" radius-inner="0.08" radius-outer="0.11"
-              material="color: #00c6ff; shader: flat" visible="false"></a-ring>
+              material="color: ${theme.accent}; shader: flat" visible="false"></a-ring>
 
       <a-entity id="holder" visible="false">
         <a-entity id="model" gltf-model="${modelBlobUrl}" fit-model play-anims></a-entity>
-        <a-circle id="shadow" rotation="-90 0 0" position="0 0.002 0" radius="0.3"
-                  material="color: #000; opacity: 0.25; transparent: true; shader: flat"></a-circle>
+        <a-circle id="shadowEl" rotation="-90 0 0" position="0 0.002 0" radius="0.3"
+                  material="color: #000; opacity: 0.28; transparent: true; shader: flat"></a-circle>
+        <a-ring id="glowRing" rotation="-90 0 0" position="0 0.004 0" radius-inner="0.31" radius-outer="0.34"
+                material="color: ${theme.accent}; shader: flat; opacity: 0.85; transparent: true"
+                animation="property: material.opacity; from: 0.35; to: 0.9; dir: alternate; loop: true; dur: 1200; easing: easeInOutSine"></a-ring>
       </a-entity>
     </a-scene>`);
 
@@ -241,7 +434,7 @@ $('startBtn').addEventListener('click', async () => {
   $('ui').style.display = 'block';
 });
 
-$('closeBtn').addEventListener('click', () => location.reload());
+$('closeBtn').addEventListener('click', (e) => { e.stopPropagation(); location.reload(); });
 </script>
 </body>
 </html>
